@@ -1,14 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import Card from '../components/ui/Card';
+import Badge from '../components/ui/Badge';
 
-const STAGE_COLORS = {
-  '1 Tender preparation':   'bg-gray-100 text-gray-700 border-gray-200',
-  '2 Tender issue':         'bg-blue-100 text-blue-700 border-blue-200',
-  '3 Technical evaluation': 'bg-yellow-100 text-yellow-700 border-yellow-200',
-  '4 Commercial evaluation':'bg-orange-100 text-orange-700 border-orange-200',
-  '5 Contract Finalization':'bg-purple-100 text-purple-700 border-purple-200',
-  '6 SIGNED':               'bg-green-100 text-green-700 border-green-200',
+const STAGE_CONFIG = {
+  '1 Tender preparation':   { color: 'primary', label: 'Préparation' },
+  '2 Tender issue':         { color: 'secondary', label: 'Émission' },
+  '3 Technical evaluation': { color: 'warning', label: 'Eval. Tech' },
+  '4 Commercial evaluation':{ color: 'warning', label: 'Eval. Comm' },
+  '5 Contract Finalization':{ color: 'primary', label: 'Finalisation' },
+  '6 SIGNED':               { color: 'success', label: 'Signé' },
 };
 
 const STAGES = [
@@ -23,9 +25,7 @@ export default function Dashboard() {
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { fetchAll(); }, []);
-
-  const fetchAll = async () => {
+  const fetchAll = useCallback(async () => {
     setLoading(true);
     try {
       const [s, t, a] = await Promise.all([
@@ -38,7 +38,11 @@ export default function Dashboard() {
       setAlerts(a.data);
     } catch (e) { console.error(e); }
     setLoading(false);
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchAll();
+  }, [fetchAll]);
 
   const byStage = STAGES.reduce((acc, s) => {
     acc[s] = tenders.filter(t => t.tender_stage === s && !t.is_cancelled);
@@ -46,120 +50,118 @@ export default function Dashboard() {
   }, {});
 
   if (loading) return (
-    <div className="flex items-center justify-center h-screen text-gray-400">Loading...</div>
+    <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
+      <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+    </div>
   );
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-screen-2xl mx-auto px-4 py-6">
-        <h1 className="text-xl font-bold text-gray-800 mb-6">Dashboard</h1>
+    <div className="space-y-8">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-display font-bold">Tableau de bord</h1>
+        <div className="text-sm text-text-muted">Mise à jour en temps réel</div>
+      </div>
 
-        {/* KPI Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 mb-8">
-          {[
-            { label: 'Total Active',      value: stats.total_active,    color: 'blue' },
-            { label: 'Preparation',       value: stats.preparation,     color: 'gray' },
-            { label: 'In Evaluation',     value: stats.in_evaluation,   color: 'yellow' },
-            { label: 'Contract Phase',    value: stats.contract_phase,  color: 'purple' },
-            { label: 'Signed',            value: stats.signed,          color: 'green' },
-            { label: 'Cancelled',         value: stats.cancelled,       color: 'slate' },
-            { label: '🔴 Bid Bond',       value: stats.bid_bond_alerts, color: 'red' },
-            { label: '🔴 Contract Exp.',  value: stats.contract_alerts, color: 'orange' },
-          ].map(k => (
-            <div key={k.label} className={`bg-white rounded-xl p-4 shadow-sm border-t-4 ${
-              k.color === 'blue'   ? 'border-blue-500' :
-              k.color === 'gray'   ? 'border-gray-400' :
-              k.color === 'yellow' ? 'border-yellow-500' :
-              k.color === 'purple' ? 'border-purple-500' :
-              k.color === 'green'  ? 'border-green-500' :
-              k.color === 'slate'  ? 'border-slate-400' :
-              k.color === 'red'    ? 'border-red-500' : 'border-orange-500'
-            }`}>
-              <div className={`text-2xl font-bold ${
-                k.color === 'red' || k.color === 'orange' ? 'text-red-600' : 'text-gray-800'
-              }`}>{k.value ?? '—'}</div>
-              <div className="text-xs text-gray-500 mt-1 leading-tight">{k.label}</div>
-            </div>
-          ))}
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
+        {[
+          { label: 'Actifs',           value: stats.total_active,    color: 'primary' },
+          { label: 'Préparation',      value: stats.preparation,     color: 'secondary' },
+          { label: 'Évaluation',       value: stats.in_evaluation,   color: 'warning' },
+          { label: 'Contractuel',      value: stats.contract_phase,  color: 'primary' },
+          { label: 'Signés',           value: stats.signed,          color: 'success' },
+          { label: 'Annulés',          value: stats.cancelled,       color: 'text-muted' },
+          { label: 'Alertes Caution',  value: stats.bid_bond_alerts, color: 'danger' },
+          { label: 'Alertes Contrat',  value: stats.contract_alerts, color: 'danger' },
+        ].map(k => (
+          <Card key={k.label} className="p-4 flex flex-col justify-between group hover:border-primary/30 transition-colors">
+            <div className={`text-2xl font-display font-bold ${
+              k.color === 'danger' ? 'text-danger' :
+              k.color === 'primary' ? 'text-primary' :
+              k.color === 'success' ? 'text-success' :
+              k.color === 'warning' ? 'text-warning' :
+              k.color === 'secondary' ? 'text-secondary' : 'text-text-muted'
+            }`}>{k.value ?? '—'}</div>
+            <div className="text-[10px] uppercase tracking-wider text-text-muted font-bold mt-2 leading-tight">{k.label}</div>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+        {/* Kanban */}
+        <div className="lg:col-span-3 space-y-4">
+          <h2 className="text-lg font-display font-semibold">Pipeline par étape</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {STAGES.map(stage => (
+              <Card key={stage} className="p-4 bg-sidebar/50 border-white/5">
+                <div className="flex items-center justify-between mb-4">
+                  <Badge variant={STAGE_CONFIG[stage].color}>{STAGE_CONFIG[stage].label}</Badge>
+                  <span className="text-xl font-display font-bold text-text-main">{byStage[stage]?.length || 0}</span>
+                </div>
+                <div className="space-y-3">
+                  {(byStage[stage] || []).slice(0, 3).map(t => (
+                    <div key={t.id}
+                      onClick={() => navigate(`/tenders/${t.id}`)}
+                      className="bg-card hover:bg-white/5 border border-white/5 rounded-xl p-3 cursor-pointer transition-all">
+                      <div className="font-mono text-[10px] text-primary font-bold mb-1">{t.tender_ref}</div>
+                      <div className="text-xs text-text-main truncate font-medium">{t.title}</div>
+                      <div className="flex items-center gap-2 mt-3">
+                        <div className="flex-1 bg-background rounded-full h-1">
+                          <div className="bg-primary h-1 rounded-full shadow-[0_0_8px_rgba(75,228,228,0.5)]"
+                            style={{ width: `${t.pct_complete || 0}%` }} />
+                        </div>
+                        <span className="text-[10px] text-text-muted font-bold">{t.pct_complete || 0}%</span>
+                      </div>
+                      {t.bid_bond_alert && <div className="text-[10px] text-danger font-bold mt-2 uppercase tracking-tighter">⚠️ Alerte Caution</div>}
+                    </div>
+                  ))}
+                  {(byStage[stage] || []).length > 3 && (
+                    <div className="text-[10px] text-center text-text-muted font-bold py-1">
+                      + {byStage[stage].length - 3} supplémentaires
+                    </div>
+                  )}
+                </div>
+              </Card>
+            ))}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-
-          {/* Kanban */}
-          <div className="lg:col-span-3">
-            <h2 className="text-sm font-semibold text-gray-700 mb-3">Pipeline by Stage</h2>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-              {STAGES.map(stage => (
-                <div key={stage} className={`rounded-xl border p-3 ${STAGE_COLORS[stage]}`}>
-                  <div className="text-xs font-bold mb-2 leading-tight">{stage}</div>
-                  <div className="text-2xl font-bold mb-3">{byStage[stage]?.length || 0}</div>
-                  <div className="space-y-2">
-                    {(byStage[stage] || []).slice(0, 4).map(t => (
-                      <div key={t.id}
-                        onClick={() => navigate(`/tenders/${t.id}`)}
-                        className="bg-white bg-opacity-70 rounded-lg p-2 cursor-pointer hover:bg-opacity-100 transition-all shadow-sm">
-                        <div className="font-mono text-xs font-semibold truncate">{t.tender_ref}</div>
-                        <div className="text-xs text-gray-600 truncate mt-0.5">{t.title}</div>
-                        <div className="flex items-center gap-1 mt-1">
-                          <div className="flex-1 bg-gray-200 rounded-full h-1">
-                            <div className="bg-blue-500 h-1 rounded-full"
-                              style={{ width: `${t.pct_complete || 0}%` }} />
-                          </div>
-                          <span className="text-xs text-gray-400">{t.pct_complete || 0}%</span>
-                        </div>
-                        {t.bid_bond_alert ? <div className="text-xs text-red-500 mt-1">🔴 Bid Bond</div> : null}
-                      </div>
-                    ))}
-                    {(byStage[stage] || []).length > 4 && (
-                      <div className="text-xs text-center opacity-60">
-                        +{byStage[stage].length - 4} more
-                      </div>
-                    )}
+        {/* Alerts Panel */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-display font-semibold">Alertes actives</h2>
+            {alerts.length > 0 && (
+              <span className="bg-danger text-white text-[10px] px-2 py-0.5 rounded-full font-bold animate-pulse">{alerts.length}</span>
+            )}
+          </div>
+          <div className="space-y-3">
+            {alerts.length === 0 ? (
+              <Card className="p-6 text-center border-dashed border-white/10">
+                <div className="text-success mb-2 text-xl">✓</div>
+                <div className="text-xs text-text-muted">Aucune alerte active</div>
+              </Card>
+            ) : alerts.map(a => (
+              <Card key={a.id}
+                onClick={() => navigate(`/tenders/${a.id}`)}
+                className="p-3 border-l-4 border-l-danger bg-danger/5 hover:bg-danger/10 transition-colors cursor-pointer group">
+                <div className="font-mono text-[10px] text-primary font-bold">{a.tender_ref}</div>
+                <div className="text-xs text-text-main truncate font-medium mt-1">{a.title}</div>
+                {a.bid_bond_alert_type && (
+                  <div className={`text-[10px] mt-2 font-bold uppercase tracking-tighter ${
+                    a.bid_bond_alert_type === 'BID_BOND_CRITICAL' ? 'text-danger' : 'text-warning'
+                  }`}>
+                    Caution: {a.bid_bond_expiry_date}
                   </div>
-                </div>
-              ))}
-            </div>
+                )}
+                {a.contract_alert_type && (
+                  <div className="text-[10px] mt-1 font-bold text-danger uppercase tracking-tighter">
+                    Contrat: {a.contract_expiry_date}
+                  </div>
+                )}
+                <div className="text-[10px] text-text-muted mt-2 font-bold group-hover:text-text-main transition-colors">{a.assigned_name}</div>
+              </Card>
+            ))}
           </div>
-
-          {/* Alerts Panel */}
-          <div>
-            <h2 className="text-sm font-semibold text-gray-700 mb-3">
-              Active Alerts
-              {alerts.length > 0 && (
-                <span className="ml-2 bg-red-500 text-white text-xs px-2 py-0.5 rounded-full">{alerts.length}</span>
-              )}
-            </h2>
-            <div className="space-y-2 max-h-96 overflow-y-auto">
-              {alerts.length === 0 ? (
-                <div className="bg-white rounded-xl p-4 text-sm text-gray-400 text-center">
-                  ✅ No active alerts
-                </div>
-              ) : alerts.map(a => (
-                <div key={a.id}
-                  onClick={() => navigate(`/tenders/${a.id}`)}
-                  className="bg-white rounded-xl p-3 shadow-sm border-l-4 border-red-400 cursor-pointer hover:shadow-md transition-shadow">
-                  <div className="font-mono text-xs text-blue-700 font-semibold">{a.tender_ref}</div>
-                  <div className="text-xs text-gray-600 truncate mt-0.5">{a.title}</div>
-                  {a.bid_bond_alert_type && (
-                    <div className={`text-xs mt-1 font-medium ${
-                      a.bid_bond_alert_type === 'BID_BOND_CRITICAL' ? 'text-red-600' : 'text-orange-500'
-                    }`}>
-                      {a.bid_bond_alert_type === 'BID_BOND_CRITICAL' ? '🔴' : '🟡'} Bid Bond: {a.bid_bond_expiry_date}
-                    </div>
-                  )}
-                  {a.contract_alert_type && (
-                    <div className="text-xs mt-1 font-medium text-red-600">
-                      🔴 Contract expires: {a.contract_expiry_date}
-                    </div>
-                  )}
-                  {a.assigned_name && (
-                    <div className="text-xs text-gray-400 mt-1">{a.assigned_name}</div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-
         </div>
       </div>
     </div>

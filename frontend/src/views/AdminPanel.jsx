@@ -1,5 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import Card from '../components/ui/Card';
+import Button from '../components/ui/Button';
+import Badge from '../components/ui/Badge';
+import Input from '../components/ui/Input';
 
 const ROLES = ['ADMIN','CPD_MANAGER','HEAD','CONTRACT_ENGINEER','END_USER'];
 
@@ -9,78 +13,75 @@ export default function AdminPanel() {
   const [editUser, setEditUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { fetchUsers(); }, []);
-
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
       const res = await axios.get('/api/users');
       setUsers(res.data);
     } catch (e) { console.error(e); }
     setLoading(false);
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
   const openCreate = () => { setEditUser(null); setShowModal(true); };
   const openEdit = (u) => { setEditUser(u); setShowModal(true); };
 
-  const roleColor = (role) => ({
-    ADMIN:               'bg-red-100 text-red-700',
-    CPD_MANAGER:         'bg-amber-100 text-amber-700',
-    HEAD:                'bg-blue-100 text-blue-700',
-    CONTRACT_ENGINEER:   'bg-teal-100 text-teal-700',
-    END_USER:            'bg-gray-100 text-gray-600',
-  }[role] || 'bg-gray-100 text-gray-600');
+  const roleVariant = (role) => ({
+    ADMIN:               'danger',
+    CPD_MANAGER:         'warning',
+    HEAD:                'primary',
+    CONTRACT_ENGINEER:   'success',
+    END_USER:            'primary',
+  }[role] || 'primary');
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-screen-lg mx-auto px-4 py-6">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-xl font-bold text-gray-800">Admin Panel</h1>
-            <p className="text-sm text-gray-500 mt-0.5">Manage users and roles</p>
-          </div>
-          <button onClick={openCreate}
-            className="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
-            + Create User
-          </button>
+    <div className="space-y-8">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-display font-bold">Administration</h1>
+          <p className="text-sm text-text-muted mt-1">Gérez les utilisateurs et les accès au système</p>
         </div>
+        <Button onClick={openCreate} glow>
+          + Créer un utilisateur
+        </Button>
+      </div>
 
-        {/* Users Table */}
-        <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+      <Card className="p-0 overflow-hidden border-white/5">
+        <div className="overflow-x-auto">
           {loading ? (
-            <div className="flex items-center justify-center h-40 text-gray-400">Loading...</div>
+            <div className="flex items-center justify-center h-40">
+              <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+            </div>
           ) : (
-            <table className="w-full text-sm">
+            <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-100">
-                  {['Username','Full Name','Role','Status','Created','Actions'].map(h => (
-                    <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
+                <tr className="bg-white/5 border-b border-white/5">
+                  {['Utilisateur','Nom complet','Rôle','Statut','Créé le','Actions'].map(h => (
+                    <th key={h} className="px-6 py-4 text-[10px] uppercase tracking-widest font-bold text-text-muted">{h}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody className="divide-y divide-white/5">
                 {users.map(u => (
-                  <tr key={u.id} className={`hover:bg-gray-50 transition-colors ${!u.is_active ? 'opacity-40' : ''}`}>
-                    <td className="px-4 py-3 font-mono text-sm font-semibold text-gray-800">{u.username}</td>
-                    <td className="px-4 py-3 text-gray-700">{u.full_name}</td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${roleColor(u.role)}`}>
-                        {u.role}
-                      </span>
+                  <tr key={u.id} className={`hover:bg-white/[0.02] transition-colors group ${!u.is_active ? 'opacity-40' : ''}`}>
+                    <td className="px-6 py-4 font-mono text-sm font-bold text-primary">{u.username}</td>
+                    <td className="px-6 py-4 text-sm font-medium text-text-main">{u.full_name}</td>
+                    <td className="px-6 py-4">
+                      <Badge variant={roleVariant(u.role)}>{u.role}</Badge>
                     </td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${
-                        u.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'
-                      }`}>
-                        {u.is_active ? 'Active' : 'Inactive'}
-                      </span>
+                    <td className="px-6 py-4">
+                      <Badge variant={u.is_active ? 'success' : 'danger'}>
+                        {u.is_active ? 'Actif' : 'Inactif'}
+                      </Badge>
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-400">{u.created_at?.slice(0,10)}</td>
-                    <td className="px-4 py-3">
-                      <button onClick={() => openEdit(u)}
-                        className="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded transition-colors">
-                        Edit
-                      </button>
+                    <td className="px-6 py-4 text-xs text-text-muted">{u.created_at?.slice(0,10)}</td>
+                    <td className="px-6 py-4">
+                      <Button variant="outline" onClick={() => openEdit(u)} className="text-[10px] py-1 px-3">
+                        Modifier
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -88,25 +89,26 @@ export default function AdminPanel() {
             </table>
           )}
         </div>
+      </Card>
 
-        {/* Role Legend */}
-        <div className="mt-6 bg-white rounded-xl shadow-sm p-4">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Role Permissions</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs text-gray-600">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <Card className="space-y-4">
+          <h3 className="text-sm font-bold uppercase tracking-widest text-text-muted border-b border-white/5 pb-2">Permissions par rôle</h3>
+          <div className="space-y-3">
             {[
-              { role: 'ADMIN', desc: 'Full access — manage users, create/edit all tenders' },
-              { role: 'CPD_MANAGER', desc: 'Read all tenders, create & assign tenders, add instructions' },
-              { role: 'HEAD', desc: 'View & edit all tenders (own + engineers)' },
-              { role: 'CONTRACT_ENGINEER', desc: 'View & edit own assigned tenders only' },
-              { role: 'END_USER', desc: 'Read-only access to assigned tenders (future v2)' },
+              { role: 'ADMIN', desc: 'Accès total — gestion utilisateurs et tous dossiers' },
+              { role: 'CPD_MANAGER', desc: 'Lecture totale, création et assignation, instructions' },
+              { role: 'HEAD', desc: 'Lecture et édition de ses dossiers et ceux de son équipe' },
+              { role: 'CONTRACT_ENGINEER', desc: 'Lecture et édition de ses dossiers assignés uniquement' },
+              { role: 'END_USER', desc: 'Accès lecture seule (future v2)' },
             ].map(r => (
-              <div key={r.role} className="flex items-start gap-2">
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${roleColor(r.role)}`}>{r.role}</span>
-                <span>{r.desc}</span>
+              <div key={r.role} className="flex items-start gap-3 text-xs leading-relaxed">
+                <Badge variant={roleVariant(r.role)} className="shrink-0 w-32 justify-center">{r.role}</Badge>
+                <span className="text-text-muted">{r.desc}</span>
               </div>
             ))}
           </div>
-        </div>
+        </Card>
       </div>
 
       {showModal && (
@@ -135,9 +137,9 @@ function UserModal({ user, onClose, onSaved }) {
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const submit = async () => {
-    if (!form.username || !form.full_name) { setError('Username and Full Name are required'); return; }
-    if (!isEdit && !form.password) { setError('Password is required for new users'); return; }
-    if (form.password && form.password.length < 6) { setError('Password must be at least 6 characters'); return; }
+    if (!form.username || !form.full_name) { setError('Identifiant et Nom Complet requis'); return; }
+    if (!isEdit && !form.password) { setError('Mot de passe requis pour les nouveaux utilisateurs'); return; }
+    if (form.password && form.password.length < 6) { setError('Le mot de passe doit faire au moins 6 caractères'); return; }
     setLoading(true);
     try {
       if (isEdit) {
@@ -147,63 +149,62 @@ function UserModal({ user, onClose, onSaved }) {
       }
       onSaved();
     } catch (e) {
-      setError(e.response?.data?.error || 'Error saving user');
+      setError(e.response?.data?.error || 'Erreur lors de la sauvegarde');
     }
     setLoading(false);
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md">
-        <div className="flex items-center justify-between p-6 border-b">
-          <h2 className="text-lg font-bold text-gray-800">{isEdit ? 'Edit User' : 'Create User'}</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-700 text-2xl leading-none">×</button>
+    <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+      <Card className="w-full max-md border-primary/20 shadow-[0_0_50px_rgba(0,0,0,0.5)]">
+        <div className="flex items-center justify-between mb-8">
+          <h2 className="text-xl font-display font-bold">{isEdit ? 'Modifier utilisateur' : 'Créer utilisateur'}</h2>
+          <button onClick={onClose} className="text-text-muted hover:text-text-main text-2xl">×</button>
         </div>
-        <div className="p-6 space-y-4">
-          {error && <div className="bg-red-50 text-red-600 text-sm p-3 rounded">{error}</div>}
-          <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Username *</label>
-            <input value={form.username} onChange={e => set('username', e.target.value)}
-              disabled={isEdit}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:bg-gray-50" />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Full Name *</label>
-            <input value={form.full_name} onChange={e => set('full_name', e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Role *</label>
+
+        <div className="space-y-6">
+          {error && <div className="bg-danger/10 border border-danger/20 text-danger text-xs p-3 rounded-xl font-bold">{error}</div>}
+
+          <Input label="Identifiant *" value={form.username} onChange={e => set('username', e.target.value)} disabled={isEdit} />
+          <Input label="Nom complet *" value={form.full_name} onChange={e => set('full_name', e.target.value)} />
+
+          <div className="space-y-1">
+            <label className="text-[10px] uppercase tracking-wider text-text-muted font-bold">Rôle *</label>
             <select value={form.role} onChange={e => set('role', e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+              className="w-full bg-background border border-white/10 rounded-xl px-4 py-2 text-sm text-text-main focus:border-primary focus:outline-none transition-all">
               {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
           </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">
-              {isEdit ? 'New Password (leave blank to keep current)' : 'Password *'}
-            </label>
-            <input type="password" value={form.password} onChange={e => set('password', e.target.value)}
-              placeholder={isEdit ? 'Leave blank to keep current' : 'Min. 6 characters'}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-          </div>
+
+          <Input
+            label={isEdit ? 'Nouveau mot de passe (laisser vide pour inchangé)' : 'Mot de passe *'}
+            type="password"
+            value={form.password}
+            onChange={e => set('password', e.target.value)}
+            placeholder={isEdit ? 'Inchangé' : 'Min. 6 caractères'}
+          />
+
           {isEdit && (
-            <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
-              <input type="checkbox" checked={form.is_active === 1}
-                onChange={e => set('is_active', e.target.checked ? 1 : 0)}
-                className="rounded" />
-              Active user
+            <label className="flex items-center gap-3 group cursor-pointer">
+              <div className="relative">
+                <input type="checkbox" checked={form.is_active === 1}
+                  onChange={e => set('is_active', e.target.checked ? 1 : 0)}
+                  className="peer sr-only" />
+                <div className="w-10 h-5 bg-white/10 rounded-full peer-checked:bg-primary transition-colors"></div>
+                <div className="absolute left-1 top-1 w-3 h-3 bg-text-muted rounded-full peer-checked:translate-x-5 peer-checked:bg-background transition-all"></div>
+              </div>
+              <span className="text-xs text-text-muted group-hover:text-text-main transition-colors">Utilisateur actif</span>
             </label>
           )}
         </div>
-        <div className="flex justify-end gap-3 p-6 border-t">
-          <button onClick={onClose} className="px-4 py-2 text-sm border border-gray-200 rounded-lg hover:bg-gray-50">Cancel</button>
-          <button onClick={submit} disabled={loading}
-            className="px-4 py-2 text-sm bg-blue-700 hover:bg-blue-800 text-white rounded-lg font-medium disabled:opacity-50 transition-colors">
-            {loading ? 'Saving...' : isEdit ? 'Save Changes' : 'Create User'}
-          </button>
+
+        <div className="flex justify-end gap-3 mt-10">
+          <Button variant="outline" onClick={onClose} className="text-xs">Annuler</Button>
+          <Button onClick={submit} disabled={loading} glow className="text-xs min-w-[120px]">
+            {loading ? 'Sauvegarde...' : isEdit ? 'Sauvegarder' : 'Créer l\'utilisateur'}
+          </Button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

@@ -1,1 +1,48 @@
 @import "tailwindcss";
+
+@theme {
+  /* Colors */
+  --color-background: #081A23;
+  --color-card: #132F3D;
+  --color-sidebar: #0B1F2A;
+
+  --color-primary: #4BE4E4;
+  --color-secondary: #4A8FBF;
+
+  --color-success: #39D98A;
+  --color-warning: #F7B955;
+  --color-danger: #FF6B6B;
+
+  --color-text-main: #F1F6F8;
+  --color-text-muted: #9FB4BF;
+
+  /* Typography */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-display: "Space Grotesk", var(--font-sans);
+
+  /* Style */
+  --radius-xl: 14px;
+
+  --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.3);
+  --shadow-glow: 0 0 15px rgba(75, 228, 228, 0.3);
+}
+
+@layer base {
+  body {
+    @apply bg-background text-text-main font-sans;
+    background-image:
+      linear-gradient(rgba(75, 228, 228, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(75, 228, 228, 0.03) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display;
+  }
+}
+
+@layer components {
+  .btn-glow {
+    @apply shadow-glow transition-all duration-300 hover:shadow-[0_0_25px_rgba(75,228,228,0.5)];
+  }
+}

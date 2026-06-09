@@ -1,7 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import Card from '../components/ui/Card';
+import Button from '../components/ui/Button';
+import Badge from '../components/ui/Badge';
+import Input from '../components/ui/Input';
 
 const STAGES = [
   '1 Tender preparation',
@@ -12,26 +16,20 @@ const STAGES = [
   '6 SIGNED'
 ];
 
-const STAGE_COLORS = {
-  '1 Tender preparation':   'bg-gray-100 text-gray-700',
-  '2 Tender issue':         'bg-blue-100 text-blue-700',
-  '3 Technical evaluation': 'bg-yellow-100 text-yellow-700',
-  '4 Commercial evaluation':'bg-orange-100 text-orange-700',
-  '5 Contract Finalization':'bg-purple-100 text-purple-700',
-  '6 SIGNED':               'bg-green-100 text-green-700',
+const STAGE_CONFIG = {
+  '1 Tender preparation':   { color: 'primary', label: 'Préparation' },
+  '2 Tender issue':         { color: 'secondary', label: 'Émission' },
+  '3 Technical evaluation': { color: 'warning', label: 'Eval. Tech' },
+  '4 Commercial evaluation':{ color: 'warning', label: 'Eval. Comm' },
+  '5 Contract Finalization': { color: 'primary', label: 'Finalisation' },
+  '6 SIGNED':               { color: 'success', label: 'Signé' },
 };
 
 const MODE_COLORS = {
-  SS:   'bg-red-100 text-red-700',
-  LCT:  'bg-amber-100 text-amber-700',
-  ONT:  'bg-teal-100 text-teal-700',
-  ONIT: 'bg-cyan-100 text-cyan-700',
-};
-
-const LEVEL_COLORS = {
-  COGD: 'bg-slate-100 text-slate-700',
-  TC:   'bg-indigo-100 text-indigo-700',
-  MC:   'bg-rose-100 text-rose-700',
+  SS:   'bg-danger/10 text-danger border-danger/20',
+  LCT:  'bg-warning/10 text-warning border-warning/20',
+  ONT:  'bg-secondary/10 text-secondary border-secondary/20',
+  ONIT: 'bg-primary/10 text-primary border-primary/20',
 };
 
 const DEPTS = ['SIE','EP','MN','TEC','ITD','FIN','HSE','PRJ','SCM','SSF','DRL','HR','CPD'];
@@ -47,9 +45,7 @@ export default function TenderList() {
   const [showNewModal, setShowNewModal] = useState(false);
   const [stats, setStats] = useState({});
 
-  useEffect(() => { fetchTenders(); fetchStats(); }, [filters]);
-
-  const fetchTenders = async () => {
+  const fetchTenders = useCallback(async () => {
     setLoading(true);
     try {
       const params = {};
@@ -63,14 +59,19 @@ export default function TenderList() {
       setTenders(res.data);
     } catch (e) { console.error(e); }
     setLoading(false);
-  };
+  }, [filters]);
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     try {
       const res = await axios.get('/api/dashboard/stats');
       setStats(res.data);
     } catch (e) { console.error(e); }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchTenders();
+    fetchStats();
+  }, [fetchTenders, fetchStats]);
 
   const setFilter = (key, val) => setFilters(f => ({ ...f, [key]: val }));
 
@@ -91,162 +92,146 @@ export default function TenderList() {
   const canCreate = ['ADMIN','CPD_MANAGER'].includes(user?.role);
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-screen-2xl mx-auto px-4 py-6">
+    <div className="space-y-6">
+      {/* KPI Row */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[
+          { label: 'Actifs', value: stats.total_active, color: 'primary' },
+          { label: 'Signés', value: stats.signed, color: 'success' },
+          { label: 'Alertes Caution', value: stats.bid_bond_alerts, color: 'danger' },
+          { label: 'Alertes Contrat', value: stats.contract_alerts, color: 'warning' },
+        ].map(k => (
+          <Card key={k.label} className="p-4 flex flex-col justify-between hover:border-primary/20 transition-colors">
+            <div className={`text-2xl font-display font-bold ${
+              k.color === 'primary' ? 'text-primary' :
+              k.color === 'success' ? 'text-success' :
+              k.color === 'danger' ? 'text-danger' : 'text-warning'
+            }`}>{k.value ?? '—'}</div>
+            <div className="text-[10px] uppercase tracking-wider text-text-muted font-bold mt-2">{k.label}</div>
+          </Card>
+        ))}
+      </div>
 
-        {/* KPI Row */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-          {[
-            { label: 'Active', value: stats.total_active, color: 'blue' },
-            { label: 'Signed', value: stats.signed, color: 'green' },
-            { label: 'Bid Bond Alerts', value: stats.bid_bond_alerts, color: 'red' },
-            { label: 'Contract Alerts', value: stats.contract_alerts, color: 'orange' },
-          ].map(k => (
-            <div key={k.label} className={`bg-white rounded-xl p-4 shadow-sm border-l-4 ${
-              k.color === 'blue' ? 'border-blue-500' :
-              k.color === 'green' ? 'border-green-500' :
-              k.color === 'red' ? 'border-red-500' : 'border-orange-500'
-            }`}>
-              <div className={`text-2xl font-bold ${
-                k.color === 'blue' ? 'text-blue-600' :
-                k.color === 'green' ? 'text-green-600' :
-                k.color === 'red' ? 'text-red-600' : 'text-orange-600'
-              }`}>{k.value ?? '—'}</div>
-              <div className="text-xs text-gray-500 mt-1">{k.label}</div>
-            </div>
-          ))}
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-display font-bold">
+          Appels d'offres <span className="text-text-muted font-normal text-lg ml-2">({tenders.length})</span>
+        </h1>
+        <div className="flex gap-3">
+          <Button variant="outline" onClick={exportCSV} className="text-xs">
+            Exporter CSV
+          </Button>
+          {canCreate && (
+            <Button onClick={() => setShowNewModal(true)} glow className="text-xs">
+              + Nouvel Appel d'Offres
+            </Button>
+          )}
         </div>
+      </div>
 
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <h1 className="text-xl font-bold text-gray-800">
-            Tenders <span className="text-gray-400 font-normal text-base">({tenders.length})</span>
-          </h1>
-          <div className="flex gap-2">
-            <button onClick={exportCSV} className="text-sm border border-gray-300 hover:bg-gray-100 px-3 py-1.5 rounded-lg transition-colors">
-              Export CSV
-            </button>
-            {canCreate && (
-              <button onClick={() => setShowNewModal(true)}
-                className="text-sm bg-blue-700 hover:bg-blue-800 text-white px-4 py-1.5 rounded-lg transition-colors font-medium">
-                + New Tender
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Filters */}
-        <div className="bg-white rounded-xl shadow-sm p-4 mb-4 flex flex-wrap gap-3">
-          <input
-            type="text" placeholder="Search ref, title, contractor..."
+      {/* Filters */}
+      <Card className="p-4 flex flex-wrap gap-4 items-end">
+        <div className="flex-1 min-w-[250px]">
+          <Input
+            placeholder="Rechercher réf, titre, contractant..."
             value={filters.search}
             onChange={e => setFilter('search', e.target.value)}
-            className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm flex-1 min-w-48 focus:outline-none focus:ring-2 focus:ring-blue-400"
           />
+        </div>
+        <div className="space-y-1">
+          <label className="text-[10px] uppercase tracking-wider text-text-muted font-bold">Département</label>
           <select value={filters.dept} onChange={e => setFilter('dept', e.target.value)}
-            className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
-            <option value="">All Departments</option>
+            className="w-full bg-background border border-white/10 rounded-xl px-3 py-2 text-xs text-text-main focus:outline-none focus:border-primary transition-all">
+            <option value="">Tous</option>
             {DEPTS.map(d => <option key={d} value={d}>{d}</option>)}
           </select>
+        </div>
+        <div className="space-y-1">
+          <label className="text-[10px] uppercase tracking-wider text-text-muted font-bold">Mode</label>
           <select value={filters.mode} onChange={e => setFilter('mode', e.target.value)}
-            className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
-            <option value="">All Modes</option>
+            className="w-full bg-background border border-white/10 rounded-xl px-3 py-2 text-xs text-text-main focus:outline-none focus:border-primary transition-all">
+            <option value="">Tous</option>
             <option value="SS">Single Source</option>
             <option value="LCT">Limited Competitive</option>
             <option value="ONT">Open National</option>
             <option value="ONIT">Open Nat. & Intl</option>
           </select>
-          <select value={filters.level} onChange={e => setFilter('level', e.target.value)}
-            className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
-            <option value="">All Levels</option>
-            <option value="COGD">Co-GD</option>
-            <option value="TC">TC</option>
-            <option value="MC">MC</option>
-          </select>
+        </div>
+        <div className="space-y-1">
+          <label className="text-[10px] uppercase tracking-wider text-text-muted font-bold">Étape</label>
           <select value={filters.stage} onChange={e => setFilter('stage', e.target.value)}
-            className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
-            <option value="">All Stages</option>
+            className="w-full bg-background border border-white/10 rounded-xl px-3 py-2 text-xs text-text-main focus:outline-none focus:border-primary transition-all">
+            <option value="">Toutes</option>
             {STAGES.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          <select value={filters.status} onChange={e => setFilter('status', e.target.value)}
-            className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
-            <option value="">All Status</option>
-            <option value="active">Active</option>
-            <option value="cancelled">Cancelled</option>
-            <option value="infructueux">Infructueux</option>
-          </select>
-          <button onClick={() => setFilters({ dept:'',mode:'',stage:'',level:'',status:'',search:'' })}
-            className="text-sm text-gray-400 hover:text-gray-700 px-2">
-            Clear
-          </button>
         </div>
+        <Button variant="outline" onClick={() => setFilters({ dept:'',mode:'',stage:'',level:'',status:'',search:'' })} className="text-[10px] py-2 px-3">
+          Réinitialiser
+        </Button>
+      </Card>
 
-        {/* Table */}
-        <div className="bg-white rounded-xl shadow-sm overflow-x-auto">
+      {/* Table */}
+      <Card className="p-0 overflow-hidden border-white/5">
+        <div className="overflow-x-auto">
           {loading ? (
-            <div className="flex items-center justify-center h-40 text-gray-400">Loading...</div>
+            <div className="flex items-center justify-center h-64">
+              <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+            </div>
           ) : tenders.length === 0 ? (
-            <div className="flex items-center justify-center h-40 text-gray-400">No tenders found</div>
+            <div className="flex items-center justify-center h-64 text-text-muted font-medium italic">Aucun appel d'offres trouvé</div>
           ) : (
-            <table className="w-full text-sm">
+            <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-100">
-                  {['No','Ref','Title','Dept','Mode','Level','Stage','Progress','Bid Closing','Bid Bond','Contractor','USD Amount','Assigned','Actions']
-                    .map(h => <th key={h} className="text-left px-3 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">{h}</th>)}
+                <tr className="bg-white/5 border-b border-white/5">
+                  {['Réf', 'Titre', 'Dép.', 'Mode', 'Étape', 'Progrès', 'Échéance', 'Caution', 'Actions'].map(h => (
+                    <th key={h} className="px-6 py-4 text-[10px] uppercase tracking-widest font-bold text-text-muted">{h}</th>
+                  ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody className="divide-y divide-white/5">
                 {tenders.map(t => (
-                  <tr key={t.id} className={`hover:bg-blue-50 transition-colors ${t.is_cancelled ? 'opacity-50' : ''}`}>
-                    <td className="px-3 py-3 text-gray-500 text-xs">{t.no}</td>
-                    <td className="px-3 py-3 font-mono text-xs text-blue-700 whitespace-nowrap">{t.tender_ref}</td>
-                    <td className="px-3 py-3 max-w-48 truncate font-medium text-gray-800" title={t.title}>{t.title}</td>
-                    <td className="px-3 py-3">
-                      <span className="bg-gray-100 text-gray-600 text-xs px-2 py-0.5 rounded font-medium">{t.department}</span>
+                  <tr key={t.id} className={`hover:bg-white/[0.02] transition-colors group ${t.is_cancelled ? 'opacity-40' : ''}`}>
+                    <td className="px-6 py-4 font-mono text-[10px] text-primary font-bold">{t.tender_ref}</td>
+                    <td className="px-6 py-4 max-w-[200px] truncate text-sm font-medium text-text-main" title={t.title}>{t.title}</td>
+                    <td className="px-6 py-4">
+                      <span className="text-[10px] font-bold text-text-muted">{t.department}</span>
                     </td>
-                    <td className="px-3 py-3">
-                      <span className={`text-xs px-2 py-0.5 rounded font-medium ${MODE_COLORS[t.tender_mode_code] || ''}`}>
+                    <td className="px-6 py-4">
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${MODE_COLORS[t.tender_mode_code] || 'border-white/10 text-text-muted'}`}>
                         {t.tender_mode_code}
                       </span>
                     </td>
-                    <td className="px-3 py-3">
-                      <span className={`text-xs px-2 py-0.5 rounded font-medium ${LEVEL_COLORS[t.approval_level_code] || ''}`}>
-                        {t.approval_level_code}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3">
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${STAGE_COLORS[t.tender_stage] || 'bg-gray-100 text-gray-600'}`}>
-                        {t.tender_stage || '—'}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 min-w-24">
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 bg-gray-100 rounded-full h-1.5">
-                          <div className={`h-1.5 rounded-full ${
-                            t.pct_complete >= 100 ? 'bg-green-500' :
-                            t.pct_complete >= 50  ? 'bg-blue-500' : 'bg-amber-400'
-                          }`} style={{ width: `${t.pct_complete || 0}%` }} />
-                        </div>
-                        <span className="text-xs text-gray-500 w-8">{t.pct_complete || 0}%</span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-3 text-xs text-gray-600 whitespace-nowrap">{t.bid_closing_date || '—'}</td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      {t.bid_bond_expiry_date ? (
-                        <span className={`text-xs font-medium ${t.bid_bond_alert ? 'text-red-600' : 'text-gray-600'}`}>
-                          {t.bid_bond_alert ? '🔴 ' : ''}{t.bid_bond_expiry_date}
-                        </span>
+                    <td className="px-6 py-4">
+                      {t.tender_stage ? (
+                        <Badge variant={STAGE_CONFIG[t.tender_stage]?.color || 'primary'}>
+                          {STAGE_CONFIG[t.tender_stage]?.label || t.tender_stage}
+                        </Badge>
                       ) : '—'}
                     </td>
-                    <td className="px-3 py-3 text-xs text-gray-600 max-w-32 truncate">{t.contractor_name || '—'}</td>
-                    <td className="px-3 py-3 text-xs text-gray-600 whitespace-nowrap">
-                      {t.contract_amount_usd ? `$${Number(t.contract_amount_usd).toLocaleString()}` : '—'}
+                    <td className="px-6 py-4 min-w-[120px]">
+                      <div className="flex items-center gap-3">
+                        <div className="flex-1 bg-background rounded-full h-1">
+                          <div className={`h-1 rounded-full shadow-[0_0_8px_rgba(75,228,228,0.3)] ${
+                            t.pct_complete >= 100 ? 'bg-success' :
+                            t.pct_complete >= 50  ? 'bg-primary' : 'bg-warning'
+                          }`} style={{ width: `${t.pct_complete || 0}%` }} />
+                        </div>
+                        <span className="text-[10px] font-bold text-text-muted w-8">{t.pct_complete || 0}%</span>
+                      </div>
                     </td>
-                    <td className="px-3 py-3 text-xs text-gray-600">{t.assigned_name || '—'}</td>
-                    <td className="px-3 py-3">
+                    <td className="px-6 py-4 text-[10px] font-medium text-text-muted whitespace-nowrap">{t.bid_closing_date || '—'}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {t.bid_bond_expiry_date ? (
+                        <div className={`flex items-center gap-1.5 text-[10px] font-bold ${t.bid_bond_alert ? 'text-danger' : 'text-text-muted'}`}>
+                          {t.bid_bond_alert && <span className="w-1.5 h-1.5 rounded-full bg-danger animate-pulse shadow-[0_0_8px_#FF6B6B]" />}
+                          {t.bid_bond_expiry_date}
+                        </div>
+                      ) : '—'}
+                    </td>
+                    <td className="px-6 py-4">
                       <button onClick={() => navigate(`/tenders/${t.id}`)}
-                        className="text-xs bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded transition-colors">
-                        View
+                        className="p-2 bg-primary/10 text-primary hover:bg-primary hover:text-background rounded-lg transition-all border border-primary/20">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                       </button>
                     </td>
                   </tr>
@@ -255,7 +240,7 @@ export default function TenderList() {
             </table>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* New Tender Modal */}
       {showNewModal && (
@@ -269,7 +254,6 @@ export default function TenderList() {
 }
 
 function NewTenderModal({ onClose, onCreated }) {
-  const { user } = useAuth();
   const [users, setUsers] = useState([]);
   const [form, setForm] = useState({
     no: '', tender_ref: '', title: '', department: '',
@@ -291,7 +275,7 @@ function NewTenderModal({ onClose, onCreated }) {
 
   const submit = async () => {
     if (!form.no || !form.tender_ref || !form.title || !form.department) {
-      setError('No, Ref, Title and Department are required'); return;
+      setError('Les champs No, Réf, Titre et Département sont requis'); return;
     }
     setLoading(true);
     try {
@@ -303,106 +287,93 @@ function NewTenderModal({ onClose, onCreated }) {
       });
       onCreated();
     } catch (e) {
-      setError(e.response?.data?.error || 'Error creating tender');
+      setError(e.response?.data?.error || 'Erreur lors de la création');
     }
     setLoading(false);
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-screen overflow-y-auto">
-        <div className="flex items-center justify-between p-6 border-b">
-          <h2 className="text-lg font-bold text-gray-800">New Tender</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-700 text-2xl leading-none">×</button>
+    <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+      <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto border-primary/20 shadow-[0_0_50px_rgba(0,0,0,0.5)]">
+        <div className="flex items-center justify-between mb-8">
+          <h2 className="text-xl font-display font-bold">Nouvel Appel d'Offres</h2>
+          <button onClick={onClose} className="text-text-muted hover:text-text-main text-2xl">×</button>
         </div>
-        <div className="p-6 space-y-4">
-          {error && <div className="bg-red-50 text-red-600 text-sm p-3 rounded">{error}</div>}
+
+        <div className="space-y-6">
+          {error && <div className="bg-danger/10 border border-danger/20 text-danger text-xs p-3 rounded-xl font-bold">{error}</div>}
+
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">No *</label>
-              <input type="number" value={form.no} onChange={e => set('no', e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Tender Ref *</label>
-              <input type="text" value={form.tender_ref} onChange={e => set('tender_ref', e.target.value)}
-                placeholder="0001/GBRS-SIE/26"
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-            </div>
+            <Input label="Numéro" type="number" value={form.no} onChange={e => set('no', e.target.value)} required />
+            <Input label="Référence" placeholder="0001/GBRS-SIE/26" value={form.tender_ref} onChange={e => set('tender_ref', e.target.value)} required />
           </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Title *</label>
-            <input type="text" value={form.title} onChange={e => set('title', e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-          </div>
+
+          <Input label="Titre de l'Appel d'Offres" value={form.title} onChange={e => set('title', e.target.value)} required />
+
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Department *</label>
+            <div className="space-y-1">
+              <label className="text-[10px] uppercase tracking-wider text-text-muted font-bold">Département *</label>
               <select value={form.department} onChange={e => set('department', e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
-                <option value="">Select...</option>
-                {['SIE','EP','MN','TEC','ITD','FIN','HSE','PRJ','SCM','SSF','DRL','HR','CPD'].map(d =>
-                  <option key={d} value={d}>{d}</option>)}
+                className="w-full bg-background border border-white/10 rounded-xl px-4 py-2 text-sm text-text-main focus:border-primary focus:outline-none transition-all">
+                <option value="">Sélectionner...</option>
+                {DEPTS.map(d => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Mode *</label>
+            <div className="space-y-1">
+              <label className="text-[10px] uppercase tracking-wider text-text-muted font-bold">Mode *</label>
               <select value={form.tender_mode_code} onChange={e => set('tender_mode_code', e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                className="w-full bg-background border border-white/10 rounded-xl px-4 py-2 text-sm text-text-main focus:border-primary focus:outline-none transition-all">
                 <option value="SS">Single Source</option>
-                <option value="LCT">Limited Competitive Tender</option>
-                <option value="ONT">Open National Tender</option>
-                <option value="ONIT">Open National & International</option>
+                <option value="LCT">Limited Competitive</option>
+                <option value="ONT">Open National</option>
+                <option value="ONIT">Open Nat. & Intl</option>
               </select>
             </div>
           </div>
+
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Cost Estimate USD</label>
-              <input type="number" value={form.cost_estimate_usd} onChange={e => set('cost_estimate_usd', e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Cost Estimate DZD</label>
-              <input type="number" value={form.cost_estimate_dzd} onChange={e => set('cost_estimate_dzd', e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-            </div>
+            <Input label="Estimation Coût (USD)" type="number" value={form.cost_estimate_usd} onChange={e => set('cost_estimate_usd', e.target.value)} />
+            <Input label="Estimation Coût (DZD)" type="number" value={form.cost_estimate_dzd} onChange={e => set('cost_estimate_dzd', e.target.value)} />
           </div>
+
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Assign To</label>
+            <div className="space-y-1">
+              <label className="text-[10px] uppercase tracking-wider text-text-muted font-bold">Assigner à</label>
               <select value={form.assigned_to} onChange={e => set('assigned_to', e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
-                <option value="">Unassigned</option>
+                className="w-full bg-background border border-white/10 rounded-xl px-4 py-2 text-sm text-text-main focus:border-primary focus:outline-none transition-all">
+                <option value="">Non assigné</option>
                 {users.filter(u => ['CONTRACT_ENGINEER','HEAD'].includes(u.role)).map(u =>
-                  <option key={u.id} value={u.id}>{u.full_name} ({u.role})</option>)}
+                  <option key={u.id} value={u.id}>{u.full_name}</option>)}
               </select>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Stage</label>
+            <div className="space-y-1">
+              <label className="text-[10px] uppercase tracking-wider text-text-muted font-bold">Étape</label>
               <select value={form.tender_stage} onChange={e => set('tender_stage', e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                className="w-full bg-background border border-white/10 rounded-xl px-4 py-2 text-sm text-text-main focus:border-primary focus:outline-none transition-all">
                 {STAGES.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
           </div>
-          <div>
-            <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
+
+          <label className="flex items-center gap-3 group cursor-pointer">
+            <div className="relative">
               <input type="checkbox" checked={form.is_renewal === 1}
                 onChange={e => set('is_renewal', e.target.checked ? 1 : 0)}
-                className="rounded" />
-              This is a renewal (Single Source renewal of previous contract)
-            </label>
-          </div>
+                className="peer sr-only" />
+              <div className="w-10 h-5 bg-white/10 rounded-full peer-checked:bg-primary transition-colors"></div>
+              <div className="absolute left-1 top-1 w-3 h-3 bg-text-muted rounded-full peer-checked:translate-x-5 peer-checked:bg-background transition-all"></div>
+            </div>
+            <span className="text-xs text-text-muted group-hover:text-text-main transition-colors">C'est un renouvellement (Single Source)</span>
+          </label>
         </div>
-        <div className="flex justify-end gap-3 p-6 border-t">
-          <button onClick={onClose} className="px-4 py-2 text-sm border border-gray-200 rounded-lg hover:bg-gray-50">Cancel</button>
-          <button onClick={submit} disabled={loading}
-            className="px-4 py-2 text-sm bg-blue-700 hover:bg-blue-800 text-white rounded-lg font-medium disabled:opacity-50">
-            {loading ? 'Creating...' : 'Create Tender'}
-          </button>
+
+        <div className="flex justify-end gap-3 mt-10">
+          <Button variant="outline" onClick={onClose} className="text-xs">Annuler</Button>
+          <Button onClick={submit} disabled={loading} glow className="text-xs min-w-[120px]">
+            {loading ? 'Création...' : 'Créer l\'Appel d\'Offres'}
+          </Button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
