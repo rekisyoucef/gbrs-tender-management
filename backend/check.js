@@ -1,0 +1,1 @@
+const db=require(better-sqlite3)(./gbrs_tenders.db); console.log(JSON.stringify(db.prepare(SELECT id,tender_ref,bid_closing_method,bid_closing_date,baosem_pub_date FROM tenders LIMIT 5).all(),null,2));
